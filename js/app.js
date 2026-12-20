@@ -15,7 +15,8 @@ async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
   me = null;
   if (session) {
-    const { data } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+    const { data, error } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+    if (error) { console.error(error); toast("读取资料失败：" + error.message); }
     me = data;
   }
   document.getElementById("nav-me").hidden = !me;
