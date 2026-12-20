@@ -70,7 +70,7 @@ function viewLogin() {
 
 // ---------- 大厂互通 ----------
 const needLogin = () => { $app.innerHTML = `<div class="card"><p>该板块仅限受邀同学查看，请先 <a href="#/login">登录</a>。</p></div>`; };
-const SEL = "*, profiles(nickname), comments(count), likes(count)";
+const SEL = "*, profiles!posts_user_id_fkey(nickname), comments(count), likes(count)";
 
 async function userSets() {
   const [l, f] = await Promise.all([sb.from("likes").select("post_id").eq("user_id", me.id), sb.from("favorites").select("post_id").eq("user_id", me.id)]);
@@ -153,7 +153,7 @@ async function viewPost(id) {
   const load = async () => {
     const [{ data: p }, { data: cs }, s] = await Promise.all([
       sb.from("posts").select(SEL).eq("id", id).single(),
-      sb.from("comments").select("*, profiles(nickname)").eq("post_id", id).order("created_at"), userSets()]);
+      sb.from("comments").select("*, profiles!comments_user_id_fkey(nickname)").eq("post_id", id).order("created_at"), userSets()]);
     if (!p) { $app.innerHTML = "<p>帖子不存在</p>"; return; }
     $app.innerHTML = `<a href="#/community">← 返回</a><div style="height:10px"></div>${postCard(p, s, true)}
       <div class="card"><h3>评论 (${cs.length})</h3>
