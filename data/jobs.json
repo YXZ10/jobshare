@@ -1,0 +1,27 @@
+{
+  "updated": "2026-12-20",
+  "note": "链接为各公司校招官网入口，具体批次/截止时间以官网为准。可直接编辑本文件增删公司，提交后自动更新。",
+  "companies": [
+    {"name":"腾讯","category":"互联网","url":"https://join.qq.com","tip":"校招入口"},
+    {"name":"阿里巴巴","category":"互联网","url":"https://talent.alibaba.com/campus/home","tip":"校招入口"},
+    {"name":"蚂蚁集团","category":"互联网","url":"https://talent.antgroup.com/campus","tip":"校招入口"},
+    {"name":"字节跳动","category":"互联网","url":"https://jobs.bytedance.com/campus","tip":"校招入口"},
+    {"name":"百度","category":"互联网","url":"https://talent.baidu.com/jobs/list","tip":"校招入口"},
+    {"name":"美团","category":"互联网","url":"https://zhaopin.meituan.com/web/campus","tip":"校招入口"},
+    {"name":"京东","category":"互联网","url":"https://campus.jd.com","tip":"校招入口"},
+    {"name":"拼多多","category":"互联网","url":"https://careers.pddglobalhr.com","tip":"校招入口"},
+    {"name":"快手","category":"互联网","url":"https://zhaopin.kuaishou.cn/recruit/e/#/official/campus","tip":"校招入口"},
+    {"name":"哔哩哔哩","category":"互联网","url":"https://jobs.bilibili.com/campus","tip":"校招入口"},
+    {"name":"小红书","category":"互联网","url":"https://job.xiaohongshu.com/campus","tip":"校招入口"},
+    {"name":"网易","category":"互联网","url":"https://campus.163.com","tip":"校招入口"},
+    {"name":"滴滴","category":"互联网","url":"https://talent.didiglobal.com/campus","tip":"校招入口"},
+    {"name":"米哈游","category":"游戏","url":"https://campus.mihoyo.com","tip":"校招入口"},
+    {"name":"华为","category":"硬件/通信","url":"https://career.huawei.com/reccampportal","tip":"校招入口"},
+    {"name":"小米","category":"硬件/通信","url":"https://hr.xiaomi.com/campus","tip":"校招入口"},
+    {"name":"OPPO","category":"硬件/通信","url":"https://careers.oppo.com","tip":"校招入口"},
+    {"name":"vivo","category":"硬件/通信","url":"https://hr.vivo.com","tip":"校招入口"},
+    {"name":"中兴通讯","category":"硬件/通信","url":"https://job.zte.com.cn","tip":"校招入口"},
+    {"name":"大疆","category":"硬件/通信","url":"https://we.dji.com","tip":"校招入口"},
+    {"name":"比亚迪","category":"制造/汽车","url":"https://job.byd.com","tip":"校招入口"}
+  ]
+}
