@@ -4,11 +4,15 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 const configured = !SUPABASE_URL.includes("YOUR-PROJECT");
 const sb = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 const $app = document.getElementById("app");
-let me = null; // {id, nickname, is_admin}
+let me = null; // {id, nickname, is_admin, nickname_changed_at}
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); };
+const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 6000); };
 const fmt = d => new Date(d).toLocaleString("zh-CN", { hour12: false });
+const SOURCES = ["个人", "互联网", "好友"];
+
+let jobsCache;
+const getJobs = async () => (jobsCache ??= await (await fetch("data/jobs.json?t=" + Date.now())).json());
 
 async function loadMe() {
   if (!sb) return;
@@ -29,31 +33,34 @@ async function loadMe() {
 
 // ---------- 秋招信息 ----------
 async function viewJobs() {
-  const res = await fetch("data/jobs.json?t=" + Date.now());
-  const d = await res.json();
+  const d = await getJobs();
   const cats = ["全部", ...new Set(d.companies.map(c => c.category))];
   $app.innerHTML = `<h2>秋招信息</h2><p class="muted">${esc(d.note)}（更新于 ${esc(d.updated)}）</p>
-    <div class="row card"><input id="q" placeholder="搜索公司"><select id="cat">${cats.map(c => `<option>${c}</option>`).join("")}</select></div>
+    <div class="row card"><input id="q" placeholder="搜索公司（支持别名，如 字节 / tencent）"><select id="cat">${cats.map(c => `<option>${c}</option>`).join("")}</select></div>
     <div class="grid" id="list"></div>`;
   const render = () => {
     const q = $app.querySelector("#q").value.trim().toLowerCase(), cat = $app.querySelector("#cat").value;
     $app.querySelector("#list").innerHTML = d.companies
-      .filter(c => (cat === "全部" || c.category === cat) && c.name.toLowerCase().includes(q))
+      .filter(c => (cat === "全部" || c.category === cat) && matchCompany(c, q))
       .map(c => `<div class="card"><b>${esc(c.name)}</b><span><span class="tag">${esc(c.category)}</span></span>
+        <span class="muted">📅 开始：${esc(c.start || "待补充")}</span>
+        <span class="muted">⏰ 截止：${esc(c.deadline || "待补充")}</span>
         <span class="muted">${esc(c.tip || "")}</span><a href="${esc(c.url)}" target="_blank" rel="noopener">前往官网 →</a></div>`).join("") || "<p class='muted'>无结果</p>";
   };
   $app.querySelector("#q").oninput = render; $app.querySelector("#cat").onchange = render; render();
 }
+const matchCompany = (c, q) => !q || c.name.toLowerCase().includes(q) || (c.alias || []).some(a => a.toLowerCase().includes(q));
 
 // ---------- 登录注册 ----------
 function viewLogin() {
   $app.innerHTML = `<div class="card form"><h2 id="ttl">登录</h2>
+    <div class="warn" id="warn" hidden>⚠️ 请使用<b>学校邮箱</b>注册，使用非学校邮箱的账号将被封禁。</div>
     <input id="email" type="email" placeholder="邮箱"><input id="pw" type="password" placeholder="密码（至少6位）">
-    <input id="nick" placeholder="昵称" hidden><input id="code" placeholder="一次性邀请码" hidden>
+    <input id="nick" placeholder="昵称（每月只能修改一次）" hidden><input id="code" placeholder="一次性邀请码" hidden>
     <button class="btn" id="go">登录</button><a href="#" id="sw">没有账号？用邀请码注册</a></div>`;
   let reg = false; const q = s => $app.querySelector(s);
   q("#sw").onclick = e => { e.preventDefault(); reg = !reg; q("#ttl").textContent = q("#go").textContent = reg ? "注册" : "登录";
-    q("#nick").hidden = q("#code").hidden = !reg; q("#sw").textContent = reg ? "已有账号？去登录" : "没有账号？用邀请码注册"; };
+    q("#nick").hidden = q("#code").hidden = q("#warn").hidden = !reg; q("#sw").textContent = reg ? "已有账号？去登录" : "没有账号？用邀请码注册"; };
   q("#go").onclick = async () => {
     const email = q("#email").value.trim(), password = q("#pw").value;
     let r;
@@ -77,11 +84,15 @@ async function userSets() {
   return { likes: new Set((l.data || []).map(x => x.post_id)), favs: new Set((f.data || []).map(x => x.post_id)) };
 }
 
+const tagLink = t => `<a class="tag" href="#/community?tag=${encodeURIComponent(t)}">${esc(t)}</a>`;
+
 function postCard(p, s, detail = false) {
   const lk = s.likes.has(p.id), fv = s.favs.has(p.id);
+  const tags = p.tags?.length ? p.tags : [p.company];
   return `<div class="card" data-id="${p.id}">
-    <div class="row"><span class="tag">${esc(p.company)}</span><span class="muted">${esc(p.profiles?.nickname)} · ${fmt(p.created_at)}</span></div>
+    <div class="row"><span class="tag src">来源：${esc(p.source)}</span><span class="muted">${esc(p.profiles?.nickname)} · ${fmt(p.created_at)}</span></div>
     <h3 style="margin:8px 0"><a href="#/post/${p.id}">${esc(p.title)}</a></h3>
+    <div class="row" style="gap:6px">${tags.map(tagLink).join("")}</div>
     <div class="content">${esc(detail ? p.content : p.content.slice(0, 160) + (p.content.length > 160 ? "…" : ""))}</div>
     <div class="imgs">${(p.images || []).map(u => `<img src="${esc(u)}" loading="lazy" onclick="window.open(this.src)">`).join("")}</div>
     <div class="act"><button class="like ${lk ? "on" : ""}">${lk ? "❤️" : "🤍"} ${p.likes[0].count}</button>
@@ -107,12 +118,17 @@ function bindActions(root, s, refresh) {
 
 async function viewCommunity() {
   if (!me) return needLogin();
-  let company = "", kw = "";
+  const tag = new URLSearchParams(location.hash.split("?")[1] || "").get("tag");
   $app.innerHTML = `<h2>大厂信息互通</h2>
-    <div class="card"><div class="row"><input id="q" placeholder="搜索标题/内容/公司"><button class="btn" id="s">搜索</button><a class="btn ghost" href="#/new">＋ 发布</a></div></div><div id="list"></div>`;
+    <div class="card"><div class="row"><input id="q" placeholder="搜索标题/内容/公司"><button class="btn" id="s">搜索</button><a class="btn ghost" href="#/new">＋ 发布</a></div>
+    ${tag ? `<div class="row" style="margin-top:10px"><span class="muted">当前标签：</span><span class="tag">${esc(tag)}</span><a href="#/community">清除</a></div>` : `<div class="row" id="hot" style="margin-top:10px;gap:6px"></div>`}</div><div id="list"></div>`;
+  if (!tag) sb.from("tags").select("name").order("use_count", { ascending: false }).limit(15).then(({ data }) => {
+    const el = $app.querySelector("#hot"); if (el && data?.length) el.innerHTML = `<span class="muted">热门标签：</span>` + data.map(t => tagLink(t.name)).join("");
+  });
   const load = async () => {
     let q = sb.from("posts").select(SEL).order("created_at", { ascending: false }).limit(50);
-    kw = $app.querySelector("#q").value.trim().replace(/[,()%]/g, " ");
+    if (tag) q = q.contains("tags", [tag]);
+    const kw = $app.querySelector("#q").value.trim().replace(/[,()%]/g, " ");
     if (kw) q = q.or(`title.ilike.%${kw}%,content.ilike.%${kw}%,company.ilike.%${kw}%`);
     const [{ data, error }, s] = await Promise.all([q, userSets()]);
     if (error) return toast(error.message);
@@ -125,13 +141,65 @@ async function viewCommunity() {
 
 async function viewNew() {
   if (!me) return needLogin();
+  const jobs = await getJobs();
+  const cats = [...new Set(jobs.companies.map(c => c.category)), "其他"];
+  const opts = a => a.map(x => `<option>${esc(x)}</option>`).join("");
   $app.innerHTML = `<div class="card"><h2>发布信息</h2><div class="form" style="margin:0;max-width:none">
-    <input id="co" placeholder="公司（如 字节跳动）"><input id="ti" placeholder="标题（如 后端一面面经 / 薪资 / 部门情况）">
-    <textarea id="ct" placeholder="内容"></textarea><input id="im" type="file" accept="image/*" multiple>
+    <label class="lb">公司 <span class="muted">（输入关键字自动提示，也可自己填）</span></label>
+    <div class="suggest-wrap"><input id="co" autocomplete="off" placeholder="如：字节"><div id="sg" class="suggest" hidden></div></div>
+    <div class="row"><select id="cat">${opts(cats)}</select><select id="jt"></select><input id="tm" placeholder="组/部门（选填，如 推荐算法组）"></div>
+    <div class="row"><label class="lb">信息来源</label><select id="src">${opts(SOURCES)}</select></div>
+    <input id="ti" placeholder="标题（如 后端一面面经 / 薪资 / 部门情况）">
+    <textarea id="ct" placeholder="内容"></textarea>
+    <label class="lb">自定义标签 <span class="muted">（回车添加，最多 5 个）</span></label>
+    <div class="row" id="chips" style="gap:6px"></div>
+    <input id="tg" placeholder="如：base杭州、八股、HR面">
+    <div class="row" id="hot" style="gap:6px"></div>
+    <input id="im" type="file" accept="image/*" multiple>
     <span class="muted">最多 6 张，每张不超过 5MB</span><button class="btn" id="go">发布</button></div></div>`;
-  $app.querySelector("#go").onclick = async e => {
-    const company = $app.querySelector("#co").value.trim(), title = $app.querySelector("#ti").value.trim(), content = $app.querySelector("#ct").value.trim();
-    const files = [...$app.querySelector("#im").files];
+  const q = s => $app.querySelector(s);
+  const fillJt = () => { const l = jobs.jobTypes[q("#cat").value] || jobs.jobTypes["其他"]; q("#jt").innerHTML = opts(l); };
+  q("#cat").onchange = fillJt; fillJt();
+
+  // 公司联想
+  const sg = q("#sg");
+  q("#co").oninput = () => {
+    const v = q("#co").value.trim().toLowerCase();
+    const m = v ? jobs.companies.filter(c => matchCompany(c, v)).slice(0, 8) : [];
+    sg.hidden = !m.length;
+    sg.innerHTML = m.map(c => `<button type="button" data-n="${esc(c.name)}" data-c="${esc(c.category)}">${esc(c.name)} <span class="muted">· ${esc(c.category)}</span></button>`).join("");
+  };
+  sg.addEventListener("mousedown", e => {
+    const b = e.target.closest("button"); if (!b) return; e.preventDefault();
+    q("#co").value = b.dataset.n; q("#cat").value = b.dataset.c; fillJt(); sg.hidden = true;
+  });
+  q("#co").onblur = () => setTimeout(() => (sg.hidden = true), 100);
+
+  // 自定义标签
+  const tags = [];
+  const drawChips = () => {
+    q("#chips").innerHTML = tags.map((t, i) => `<span class="tag">${esc(t)} <a href="#" data-i="${i}">×</a></span>`).join("");
+    q("#chips").querySelectorAll("a").forEach(a => a.onclick = e => { e.preventDefault(); tags.splice(+a.dataset.i, 1); drawChips(); });
+  };
+  const addTag = t => {
+    t = t.trim().replace(/^#/, "").slice(0, 20);
+    if (!t || tags.includes(t)) return;
+    if (tags.length >= 5) return toast("最多 5 个标签");
+    tags.push(t); drawChips();
+  };
+  q("#tg").onkeydown = e => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addTag(q("#tg").value); q("#tg").value = ""; } };
+  sb.from("tags").select("name").order("use_count", { ascending: false }).limit(20).then(({ data }) => {
+    const reserved = new Set([...jobs.companies.map(c => c.name), ...cats, ...Object.values(jobs.jobTypes).flat()]);
+    const hot = (data || []).map(t => t.name).filter(n => !reserved.has(n)).slice(0, 12);
+    if (!hot.length) return;
+    q("#hot").innerHTML = `<span class="muted">大家常用：</span>` + hot.map(n => `<a href="#" class="tag" data-t="${esc(n)}">${esc(n)}</a>`).join("");
+    q("#hot").querySelectorAll("a").forEach(a => a.onclick = e => { e.preventDefault(); addTag(a.dataset.t); });
+  });
+
+  q("#go").onclick = async e => {
+    const company = q("#co").value.trim(), title = q("#ti").value.trim(), content = q("#ct").value.trim();
+    const category = q("#cat").value, job_type = q("#jt").value, team = q("#tm").value.trim(), source = q("#src").value;
+    const files = [...q("#im").files];
     if (!company || !title || !content) return toast("公司、标题、内容必填");
     if (files.length > 6 || files.some(f => f.size > 5 * 1024 * 1024)) return toast("图片超出限制");
     e.target.disabled = true;
@@ -142,7 +210,8 @@ async function viewNew() {
       if (error) { e.target.disabled = false; return toast("上传失败：" + error.message); }
       images.push(sb.storage.from("post-images").getPublicUrl(path).data.publicUrl);
     }
-    const { error } = await sb.from("posts").insert({ user_id: me.id, company, title, content, images });
+    const allTags = [...new Set([company, category, job_type, team, ...tags].filter(Boolean))];
+    const { error } = await sb.from("posts").insert({ user_id: me.id, company, title, content, images, category, job_type, team: team || null, source, tags: allTags });
     if (error) { e.target.disabled = false; return toast(error.message); }
     toast("发布成功"); location.hash = "#/community";
   };
@@ -174,9 +243,21 @@ async function viewPost(id) {
 async function viewMe() {
   if (!me) return needLogin();
   const [{ data: fv }, s] = await Promise.all([sb.from("favorites").select(`posts(${SEL})`).eq("user_id", me.id), userSets()]);
-  const load = () => viewMe();
-  $app.innerHTML = `<h2>我的收藏</h2><div id="list">${(fv || []).map(x => x.posts).filter(Boolean).map(p => postCard(p, s)).join("") || "<p class='muted'>暂无收藏</p>"}</div>`;
-  bindActions($app, s, load);
+  const next = me.nickname_changed_at ? new Date(+new Date(me.nickname_changed_at) + 30 * 864e5) : null;
+  const can = !next || next < new Date();
+  $app.innerHTML = `<h2>我的</h2><div class="card"><h3 style="margin-top:0">昵称</h3>
+    <div class="row"><input id="nn" value="${esc(me.nickname)}" maxlength="20" ${can ? "" : "disabled"}><button class="btn" id="sn" ${can ? "" : "disabled"}>修改</button></div>
+    <p class="muted">${can ? "昵称每月只能修改一次。" : "本月已修改过，下次可修改日期：" + next.toLocaleDateString("zh-CN")}</p></div>
+    <h2>我的收藏</h2><div id="list">${(fv || []).map(x => x.posts).filter(Boolean).map(p => postCard(p, s)).join("") || "<p class='muted'>暂无收藏</p>"}</div>`;
+  bindActions($app, s, viewMe);
+  $app.querySelector("#sn").onclick = async () => {
+    const nickname = $app.querySelector("#nn").value.trim();
+    if (!nickname || nickname === me.nickname) return toast("请输入新的昵称");
+    if (!confirm("昵称每月只能修改一次，确定修改吗？")) return;
+    const { error } = await sb.from("profiles").update({ nickname }).eq("id", me.id);
+    if (error) return toast(error.message);
+    toast("修改成功"); await loadMe(); viewMe();
+  };
 }
 
 async function viewAdmin() {

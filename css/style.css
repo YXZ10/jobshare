@@ -37,3 +37,11 @@ h2{margin-top:0}
 #toast.show{opacity:1}
 .codes{font-family:monospace;background:#f0f2f8;padding:10px;border-radius:8px;white-space:pre}
 @media(max-width:600px){.nav{padding:10px 12px;gap:10px}}
+.warn{background:#fff4e5;color:#b25e00;border-radius:8px;padding:8px 12px;font-size:14px}
+.lb{font-size:14px;font-weight:600}
+.suggest-wrap{position:relative}
+.suggest{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--b);border-radius:8px;z-index:6;box-shadow:0 6px 16px rgba(0,0,0,.08);overflow:hidden}
+.suggest button{display:block;width:100%;text-align:left;background:#fff;border:0;padding:9px 12px;cursor:pointer}
+.suggest button:hover{background:#eef1ff}
+.tag.src{background:#fff4e5;color:#b25e00}
+.tag a{margin-left:4px;color:inherit}
