@@ -56,6 +56,7 @@ begin
   update public.invite_codes set used_by = new.id, used_at = now()
    where code = c and used_by is null;
   if not found then raise exception '邀请码无效或已被使用'; end if;
+  new.email_confirmed_at := coalesce(new.email_confirmed_at, now()); -- 免邮箱确认
   return new;
 end $$;
 

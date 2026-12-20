@@ -59,7 +59,10 @@ function viewLogin() {
     if (reg) r = await sb.auth.signUp({ email, password, options: { data: { nickname: q("#nick").value.trim(), invite_code: q("#code").value.trim() } } });
     else r = await sb.auth.signInWithPassword({ email, password });
     if (r.error) return toast(/Database error/i.test(r.error.message) ? "邀请码无效或已被使用" : r.error.message);
-    if (reg && !r.data.session) return toast("注册成功，请到邮箱确认后登录");
+    if (reg && !r.data.session) {
+      r = await sb.auth.signInWithPassword({ email, password }); // 数据库已自动确认邮箱，直接登录
+      if (r.error) return toast("注册成功，但登录失败：" + r.error.message);
+    }
     await loadMe(); location.hash = "#/community";
   };
 }
