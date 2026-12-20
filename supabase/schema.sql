@@ -131,3 +131,12 @@ create policy "img delete" on storage.objects for delete to authenticated
 -- 注册后再把自己设为管理员：
 --   update public.profiles set is_admin = true where nickname = '你的昵称';
 insert into public.invite_codes(code) values ('FIRST-ADMIN');
+
+-- 表权限（新版 Supabase 不再自动授权）
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+revoke all on public.invite_codes from authenticated;
+grant select on public.invite_codes to authenticated;
+grant execute on function public.create_invite_codes(int) to authenticated;
+grant execute on function public.is_admin() to authenticated;
