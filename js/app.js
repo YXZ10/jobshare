@@ -57,14 +57,21 @@ function viewLogin() {
     <div class="warn" id="warn" hidden>⚠️ 请使用<b>学校邮箱</b>注册，使用非学校邮箱的账号将被封禁。</div>
     <input id="email" type="email" placeholder="邮箱"><input id="pw" type="password" placeholder="密码（至少6位）">
     <input id="nick" placeholder="昵称（每月只能修改一次）" hidden><input id="code" placeholder="一次性邀请码" hidden>
+    <label class="lb reg" hidden>本科毕业时间（必填）</label><input id="bg" class="reg" type="month" placeholder="如 2027-06" hidden>
+    <label class="lb reg" hidden>硕士毕业时间（如有，选填）</label><input id="mg" class="reg" type="month" placeholder="如 2029-06" hidden>
     <button class="btn" id="go">登录</button><a href="#" id="sw">没有账号？用邀请码注册</a></div>`;
   let reg = false; const q = s => $app.querySelector(s);
   q("#sw").onclick = e => { e.preventDefault(); reg = !reg; q("#ttl").textContent = q("#go").textContent = reg ? "注册" : "登录";
-    q("#nick").hidden = q("#code").hidden = q("#warn").hidden = !reg; q("#sw").textContent = reg ? "已有账号？去登录" : "没有账号？用邀请码注册"; };
+    q("#nick").hidden = q("#code").hidden = q("#warn").hidden = !reg; $app.querySelectorAll(".reg").forEach(x => x.hidden = !reg); q("#sw").textContent = reg ? "已有账号？去登录" : "没有账号？用邀请码注册"; };
   q("#go").onclick = async () => {
     const email = q("#email").value.trim(), password = q("#pw").value;
     let r;
-    if (reg) r = await sb.auth.signUp({ email, password, options: { data: { nickname: q("#nick").value.trim(), invite_code: q("#code").value.trim() } } });
+    if (reg) {
+      const bachelor_grad = q("#bg").value.trim(), master_grad = q("#mg").value.trim(), ok = /^\d{4}-(0[1-9]|1[0-2])$/;
+      if (!ok.test(bachelor_grad)) return toast("请填写本科毕业时间，格式如 2027-06");
+      if (master_grad && !ok.test(master_grad)) return toast("硕士毕业时间格式如 2029-06");
+      r = await sb.auth.signUp({ email, password, options: { data: { nickname: q("#nick").value.trim(), invite_code: q("#code").value.trim(), bachelor_grad, master_grad } } });
+    }
     else r = await sb.auth.signInWithPassword({ email, password });
     if (r.error) return toast(/Database error/i.test(r.error.message) ? "邀请码无效或已被使用" : r.error.message);
     if (reg && !r.data.session) {
@@ -90,7 +97,7 @@ function postCard(p, s, detail = false) {
   const lk = s.likes.has(p.id), fv = s.favs.has(p.id);
   const tags = p.tags?.length ? p.tags : [p.company];
   return `<div class="card" data-id="${p.id}">
-    <div class="row"><span class="tag src">来源：${esc(p.source)}</span><span class="muted">${esc(p.profiles?.nickname)} · ${fmt(p.created_at)}</span></div>
+    <div class="row"><span class="tag src">来源：${esc(p.source)}</span>${p.visibility === "private" ? `<span class="tag lock">🔒 仅自己可见</span>` : ""}<span class="muted">${esc(p.profiles?.nickname)} · ${fmt(p.created_at)}</span></div>
     <h3 style="margin:8px 0"><a href="#/post/${p.id}">${esc(p.title)}</a></h3>
     <div class="row" style="gap:6px">${tags.map(tagLink).join("")}</div>
     <div class="content">${esc(detail ? p.content : p.content.slice(0, 160) + (p.content.length > 160 ? "…" : ""))}</div>
@@ -148,7 +155,7 @@ async function viewNew() {
     <label class="lb">公司 <span class="muted">（输入关键字自动提示，也可自己填）</span></label>
     <div class="suggest-wrap"><input id="co" autocomplete="off" placeholder="如：字节"><div id="sg" class="suggest" hidden></div></div>
     <div class="row"><select id="cat">${opts(cats)}</select><select id="jt"></select><input id="tm" placeholder="组/部门（选填，如 推荐算法组）"></div>
-    <div class="row"><label class="lb">信息来源</label><select id="src">${opts(SOURCES)}</select></div>
+    <div class="row"><label class="lb">信息来源</label><select id="src">${opts(SOURCES)}</select><label class="lb">可见范围</label><select id="vis"><option value="public">公开（所有受邀同学可见）</option><option value="private">仅自己可见</option></select></div>
     <input id="ti" placeholder="标题（如 后端一面面经 / 薪资 / 部门情况）">
     <textarea id="ct" placeholder="内容"></textarea>
     <label class="lb">自定义标签 <span class="muted">（回车添加，最多 5 个）</span></label>
@@ -211,7 +218,7 @@ async function viewNew() {
       images.push(sb.storage.from("post-images").getPublicUrl(path).data.publicUrl);
     }
     const allTags = [...new Set([company, category, job_type, team, ...tags].filter(Boolean))];
-    const { error } = await sb.from("posts").insert({ user_id: me.id, company, title, content, images, category, job_type, team: team || null, source, tags: allTags });
+    const { error } = await sb.from("posts").insert({ user_id: me.id, company, title, content, images, category, job_type, team: team || null, source, tags: allTags, visibility: q("#vis").value });
     if (error) { e.target.disabled = false; return toast(error.message); }
     toast("发布成功"); location.hash = "#/community";
   };
@@ -260,17 +267,47 @@ async function viewMe() {
   };
 }
 
-async function viewAdmin() {
-  if (!me?.is_admin) return needLogin();
+async function viewInvites(box) {
   const { data } = await sb.from("invite_codes").select("*").order("created_at", { ascending: false }).limit(100);
-  $app.innerHTML = `<h2>邀请码管理</h2><div class="card"><div class="row"><input id="n" type="number" value="5" min="1" max="50"><button class="btn" id="g">生成邀请码</button></div>
+  box.innerHTML = `<div class="card"><h3 style="margin-top:0">生成邀请码</h3><div class="row"><input id="n" type="number" value="5" min="1" max="50"><button class="btn" id="g">生成邀请码</button></div>
     <div class="codes" id="new" style="margin-top:10px" hidden></div></div>
     <div class="card"><h3>全部邀请码</h3>${(data || []).map(c => `<div class="comment"><code>${esc(c.code)}</code> ${c.used_by ? `<span class="muted">已使用 ${fmt(c.used_at)}</span>` : `<span class="tag">未使用</span>`}</div>`).join("")}</div>`;
-  $app.querySelector("#g").onclick = async () => {
-    const { data: codes, error } = await sb.rpc("create_invite_codes", { n: +$app.querySelector("#n").value });
+  box.querySelector("#g").onclick = async () => {
+    const { data: codes, error } = await sb.rpc("create_invite_codes", { n: +box.querySelector("#n").value });
     if (error) return toast(error.message);
-    const el = $app.querySelector("#new"); el.hidden = false; el.textContent = codes.join("\n");
+    const el = box.querySelector("#new"); el.hidden = false; el.textContent = codes.join("\n");
   };
+}
+
+async function viewUsers(box) {
+  const { data, error } = await sb.rpc("admin_list_users");
+  if (error) return (box.innerHTML = `<div class="card">加载失败：${esc(error.message)}（是否已运行 migration_v3.sql？）</div>`);
+  box.innerHTML = `<p class="muted">共 ${data.length} 位用户。点击“查看帖子”可查看并删除该用户的所有帖子（含仅自己可见的）。</p>` +
+    data.map(u => `<div class="card" data-u="${u.id}">
+      <div class="row"><b>${esc(u.nickname)}</b>${u.is_admin ? `<span class="tag">管理员</span>` : ""}<span class="muted">${esc(u.email)}</span></div>
+      <div class="muted">本科毕业：${esc(u.bachelor_grad || "未填")} · 硕士毕业：${esc(u.master_grad || "无")} · 注册：${new Date(u.created_at).toLocaleDateString("zh-CN")} · 帖子 ${u.post_count} 篇</div>
+      <div style="margin-top:8px"><button class="btn ghost sm vp">查看帖子</button></div><div class="ups"></div></div>`).join("");
+  box.querySelectorAll(".card[data-u]").forEach(card => {
+    card.querySelector(".vp").onclick = async () => {
+      const el = card.querySelector(".ups");
+      const { data: ps, error: e2 } = await sb.from("posts").select("id,title,company,visibility,created_at").eq("user_id", card.dataset.u).order("created_at", { ascending: false });
+      if (e2) return toast(e2.message);
+      el.innerHTML = ps.map(p => `<div class="comment" data-p="${p.id}"><a href="#/post/${p.id}">${esc(p.title)}</a> <span class="tag">${esc(p.company)}</span>${p.visibility === "private" ? ` <span class="tag lock">🔒仅自己可见</span>` : ""} <span class="muted">${fmt(p.created_at)}</span> <a href="#" class="dp">删除</a></div>`).join("") || `<p class="muted">没有发过帖子</p>`;
+      el.querySelectorAll(".dp").forEach(a => a.onclick = async ev => {
+        ev.preventDefault(); if (!confirm("确定删除这条帖子？")) return;
+        const { error: e3 } = await sb.from("posts").delete().eq("id", a.closest("[data-p]").dataset.p);
+        if (e3) return toast(e3.message); toast("已删除"); a.closest("[data-p]").remove();
+      });
+    };
+  });
+}
+
+async function viewAdmin() {
+  if (!me?.is_admin) return needLogin();
+  $app.innerHTML = `<h2>管理</h2><div class="row" style="margin-bottom:12px"><button class="btn sm" id="t1">用户与帖子</button><button class="btn ghost sm" id="t2">邀请码</button></div><div id="box"></div>`;
+  const box = $app.querySelector("#box"), t1 = $app.querySelector("#t1"), t2 = $app.querySelector("#t2");
+  const sw = (a) => { t1.className = "btn sm" + (a ? "" : " ghost"); t2.className = "btn sm" + (a ? " ghost" : ""); a ? viewUsers(box) : viewInvites(box); };
+  t1.onclick = () => sw(true); t2.onclick = () => sw(false); sw(true);
 }
 
 // ---------- 路由 ----------
