@@ -95,7 +95,7 @@ const tagLink = t => `<a class="tag" href="#/community?tag=${encodeURIComponent(
 
 function postCard(p, s, detail = false) {
   const lk = s.likes.has(p.id), fv = s.favs.has(p.id);
-  const tags = p.tags?.length ? p.tags : [p.company];
+  const tags = (p.tags?.length ? p.tags : [p.company]).filter(t => t !== p.company);
   const name = p.profiles?.nickname || "匿名";
   const long = p.content.length > 200;
   const body = detail || !long ? p.content : p.content.slice(0, 200) + "…";
@@ -105,10 +105,11 @@ function postCard(p, s, detail = false) {
       <div class="who"><b>${esc(name)}</b><span class="muted">${fmt(p.created_at)}</span></div>
       <div class="badges">${p.visibility === "private" ? `<span class="tag lock">🔒 仅自己可见</span>` : ""}<span class="tag src">来源 · ${esc(p.source)}</span></div>
     </header>
+    <div class="pco">🏢 <a href="#/community?tag=${encodeURIComponent(p.company)}">${esc(p.company)}</a></div>
     <h3 class="pt"><a href="#/post/${p.id}">${esc(p.title)}</a></h3>
-    <div class="ptags">${tags.map(tagLink).join("")}</div>
     <div class="pbody">${esc(body)}${!detail && long ? ` <a href="#/post/${p.id}" class="more">展开全文</a>` : ""}</div>
     ${(p.images || []).length ? `<div class="pimgs">${p.images.map(u => `<img src="${esc(u)}" loading="lazy" onclick="window.open(this.src)">`).join("")}</div>` : ""}
+    <div class="ptags">${tags.map(tagLink).join("")}</div>
     <footer class="act">
       <button class="like ${lk ? "on" : ""}">${lk ? "♥" : "♡"} ${p.likes[0].count}</button>
       <button class="fav ${fv ? "on" : ""}">${fv ? "★" : "☆"} ${fv ? "已收藏" : "收藏"}</button>
@@ -123,16 +124,16 @@ const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCod
 function feedCard(p, s, manage = false) {
   const lk = s.likes.has(p.id);
   const name = p.profiles?.nickname || "匿名";
-  const h = hue(p.company);
-  const cover = p.images?.[0]
-    ? `<div class="cover"><img src="${esc(p.images[0])}" loading="lazy" alt="">${p.images.length > 1 ? `<span class="cnt">${p.images.length} 图</span>` : ""}</div>`
-    : `<div class="cover txt" style="background:linear-gradient(135deg,hsl(${h},90%,94%),hsl(${(h + 45) % 360},90%,88%))"><b>${esc(p.company)}</b><p>${esc(p.content.slice(0, 70))}</p></div>`;
-  return `<article class="card fc" data-id="${p.id}" data-vis="${p.visibility}">${cover}
-    ${p.visibility === "private" ? `<span class="lockb">🔒 仅自己可见</span>` : ""}
-    <div class="fb"><h3>${esc(p.title)}</h3>
-      <div class="ft">${(p.tags?.length ? p.tags : [p.company]).slice(0, 3).map(t => `<span>#${esc(t)}</span>`).join("")}</div>
-      <div class="ff"><span class="mini">${esc(name.slice(0, 1))}</span><span class="nm">${esc(name)}</span>
-        <button class="like ${lk ? "on" : ""}">${lk ? "♥" : "♡"} ${p.likes[0].count}</button></div></div>
+  const tags = (p.tags?.length ? p.tags : [p.company]).filter(t => t !== p.company);
+  const snippet = p.content.length > 140 ? p.content.slice(0, 140) + "…" : p.content;
+  return `<article class="card fc" data-id="${p.id}" data-vis="${p.visibility}">
+    <div class="f1"><span class="mini">${esc(name.slice(0, 1))}</span><span class="nm">${esc(name)}</span>
+      ${p.visibility === "private" ? `<span class="tag lock">🔒 仅自己可见</span>` : ""}</div>
+    <div class="f2">🏢 ${esc(p.company)}</div>
+    <div class="f3"><h3>${esc(p.title)}</h3><p>${esc(snippet)}</p>
+      ${p.images?.[0] ? `<div class="thumb"><img src="${esc(p.images[0])}" loading="lazy" alt="">${p.images.length > 1 ? `<span class="cnt">${p.images.length} 图</span>` : ""}</div>` : ""}</div>
+    <div class="f4"><div class="ft">${tags.slice(0, 4).map(t => `<span>#${esc(t)}</span>`).join("")}</div>
+      <button class="like ${lk ? "on" : ""}">${lk ? "♥" : "♡"} ${p.likes[0].count}</button></div>
     ${manage ? `<div class="mg"><button class="ed">编辑</button><button class="tv">${p.visibility === "private" ? "设为公开" : "仅自己可见"}</button><button class="del">删除</button></div>` : ""}
   </article>`;
 }
