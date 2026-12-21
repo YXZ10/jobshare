@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 # 🎯 校招通
 
@@ -54,13 +54,14 @@
 └── supabase/
     ├── schema.sql          # 初始建表、权限、邀请码机制
     ├── migration_v2.sql    # 标签、工种、来源、昵称限制
-    └── migration_v3.sql    # 用户私密信息、帖子可见性、管理后台
+    ├── migration_v3.sql    # 用户私密信息、帖子可见性、管理后台
+    └── migration_v4.sql    # 作者可编辑自己的帖子
 ```
 
 ## 🚀 部署指南
 
 1. **创建 Supabase 项目**（免费版即可）
-2. 在 **SQL Editor** 中按顺序整段运行：`schema.sql` → `migration_v2.sql` → `migration_v3.sql`
+2. 在 **SQL Editor** 中按顺序整段运行：`schema.sql` → `migration_v2.sql` → `migration_v3.sql` → `migration_v4.sql`
 3. **填写配置**：在 Project Settings → API Keys 复制 Project URL 与 Publishable key，写入 `js/config.js`
    > 只使用 publishable（anon）key。**不要**把 `secret` / `service_role` key 放进仓库。
 4. **推送到 GitHub**，在仓库 Settings → Pages 中选择 `main` 分支、根目录

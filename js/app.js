@@ -117,42 +117,78 @@ function postCard(p, s, detail = false) {
     </footer></article>`;
 }
 
+const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+
+// 瀑布流小卡片（小红书风格）
+function feedCard(p, s, manage = false) {
+  const lk = s.likes.has(p.id);
+  const name = p.profiles?.nickname || "匿名";
+  const h = hue(p.company);
+  const cover = p.images?.[0]
+    ? `<div class="cover"><img src="${esc(p.images[0])}" loading="lazy" alt="">${p.images.length > 1 ? `<span class="cnt">${p.images.length} 图</span>` : ""}</div>`
+    : `<div class="cover txt" style="background:linear-gradient(135deg,hsl(${h},90%,94%),hsl(${(h + 45) % 360},90%,88%))"><b>${esc(p.company)}</b><p>${esc(p.content.slice(0, 70))}</p></div>`;
+  return `<article class="card fc" data-id="${p.id}" data-vis="${p.visibility}">${cover}
+    ${p.visibility === "private" ? `<span class="lockb">🔒 仅自己可见</span>` : ""}
+    <div class="fb"><h3>${esc(p.title)}</h3>
+      <div class="ft">${(p.tags?.length ? p.tags : [p.company]).slice(0, 3).map(t => `<span>#${esc(t)}</span>`).join("")}</div>
+      <div class="ff"><span class="mini">${esc(name.slice(0, 1))}</span><span class="nm">${esc(name)}</span>
+        <button class="like ${lk ? "on" : ""}">${lk ? "♥" : "♡"} ${p.likes[0].count}</button></div></div>
+    ${manage ? `<div class="mg"><button class="ed">编辑</button><button class="tv">${p.visibility === "private" ? "设为公开" : "仅自己可见"}</button><button class="del">删除</button></div>` : ""}
+  </article>`;
+}
+
 function bindActions(root, s, refresh) {
   root.querySelectorAll(".card[data-id]").forEach(card => {
     const id = +card.dataset.id;
+    const on = (sel, fn) => { const el = card.querySelector(sel); if (el) el.onclick = e => { e.stopPropagation(); fn(e); }; };
     const tog = async (table, set) => {
       const has = set.has(id);
       const q = has ? sb.from(table).delete().eq("post_id", id).eq("user_id", me.id) : sb.from(table).insert({ post_id: id, user_id: me.id });
       const { error } = await q; if (error) return toast(error.message); refresh();
     };
-    card.querySelector(".like").onclick = () => tog("likes", s.likes);
-    card.querySelector(".fav").onclick = () => tog("favorites", s.favs);
-    const del = card.querySelector(".del");
-    if (del) del.onclick = async () => { if (!confirm("确定删除？")) return; await sb.from("posts").delete().eq("id", id); toast("已删除"); if (location.hash.startsWith("#/post")) location.hash = "#/community"; else refresh(); };
+    on(".like", () => tog("likes", s.likes));
+    on(".fav", () => tog("favorites", s.favs));
+    on(".del", async () => {
+      if (!confirm("确定删除这条帖子？删除后无法恢复。")) return;
+      const { error } = await sb.from("posts").delete().eq("id", id);
+      if (error) return toast(error.message);
+      toast("已删除"); if (location.hash.startsWith("#/post")) location.hash = "#/community"; else refresh();
+    });
+    on(".ed", () => { location.hash = "#/edit/" + id; });
+    on(".tv", async () => {
+      const next = card.dataset.vis === "private" ? "public" : "private";
+      const { error } = await sb.from("posts").update({ visibility: next }).eq("id", id);
+      if (error) return toast(error.message);
+      toast(next === "private" ? "已设为仅自己可见" : "已设为公开"); refresh();
+    });
+    if (card.classList.contains("fc")) card.onclick = () => { location.hash = "#/post/" + id; };
   });
 }
 
 async function viewCommunity() {
   if (!me) return needLogin();
   const tag = new URLSearchParams(location.hash.split("?")[1] || "").get("tag");
-  $app.innerHTML = `<h2>大厂信息互通</h2>
-    <div class="card"><div class="row"><input id="q" placeholder="搜索标题/内容/公司"><button class="btn" id="s">搜索</button><a class="btn ghost" href="#/new">＋ 发布</a></div>
-    ${tag ? `<div class="row" style="margin-top:10px"><span class="muted">当前标签：</span><span class="tag">${esc(tag)}</span><a href="#/community">清除</a></div>` : `<div class="row" id="hot" style="margin-top:10px;gap:6px"></div>`}</div><div id="list"></div>`;
+  $app.innerHTML = `<div class="card sbar"><div class="row"><input id="q" placeholder="🔍 搜索标题 / 内容 / 公司"><button class="btn" id="s">搜索</button></div>
+    ${tag ? `<div class="row" style="margin-top:10px"><span class="muted">当前标签：</span><span class="tag">#${esc(tag)}</span><a href="#/community">清除</a></div>` : `<div class="row" id="hot" style="margin-top:10px;gap:6px"></div>`}</div>
+    <div id="list" class="masonry"></div><a class="fab" href="#/new" title="发布">＋</a>`;
   if (!tag) sb.from("tags").select("name").order("use_count", { ascending: false }).limit(15).then(({ data }) => {
-    const el = $app.querySelector("#hot"); if (el && data?.length) el.innerHTML = `<span class="muted">热门标签：</span>` + data.map(t => tagLink(t.name)).join("");
+    const el = $app.querySelector("#hot"); if (el && data?.length) el.innerHTML = `<span class="muted">热门：</span>` + data.map(t => tagLink(t.name)).join("");
   });
   const load = async () => {
-    let q = sb.from("posts").select(SEL).order("created_at", { ascending: false }).limit(50);
+    let q = sb.from("posts").select(SEL).order("created_at", { ascending: false }).limit(60);
     if (tag) q = q.contains("tags", [tag]);
     const kw = $app.querySelector("#q").value.trim().replace(/[,()%]/g, " ");
     if (kw) q = q.or(`title.ilike.%${kw}%,content.ilike.%${kw}%,company.ilike.%${kw}%`);
     const [{ data, error }, s] = await Promise.all([q, userSets()]);
     if (error) return toast(error.message);
     const el = $app.querySelector("#list");
-    el.innerHTML = data.map(p => postCard(p, s)).join("") || "<p class='muted'>还没有内容，来发第一条吧</p>";
+    el.innerHTML = data.map(p => feedCard(p, s)).join("") || "<p class='muted'>还没有内容，来发第一条吧</p>";
+    el.classList.toggle("masonry", data.length > 0);
     bindActions(el, s, load);
   };
-  $app.querySelector("#s").onclick = load; load();
+  $app.querySelector("#s").onclick = load;
+  $app.querySelector("#q").onkeydown = e => { if (e.key === "Enter") load(); };
+  load();
 }
 
 async function viewNew() {
@@ -258,13 +294,23 @@ async function viewPost(id) {
 
 async function viewMe() {
   if (!me) return needLogin();
-  const [{ data: fv }, s] = await Promise.all([sb.from("favorites").select(`posts(${SEL})`).eq("user_id", me.id), userSets()]);
+  const tab = new URLSearchParams(location.hash.split("?")[1] || "").get("tab") || "posts";
+  const s = await userSets();
   const next = me.nickname_changed_at ? new Date(+new Date(me.nickname_changed_at) + 30 * 864e5) : null;
   const can = !next || next < new Date();
-  $app.innerHTML = `<h2>我的</h2><div class="card"><h3 style="margin-top:0">昵称</h3>
-    <div class="row"><input id="nn" value="${esc(me.nickname)}" maxlength="20" ${can ? "" : "disabled"}><button class="btn" id="sn" ${can ? "" : "disabled"}>修改</button></div>
-    <p class="muted">${can ? "昵称每月只能修改一次。" : "本月已修改过，下次可修改日期：" + next.toLocaleDateString("zh-CN")}</p></div>
-    <h2>我的收藏</h2><div id="list">${(fv || []).map(x => x.posts).filter(Boolean).map(p => postCard(p, s)).join("") || "<p class='muted'>暂无收藏</p>"}</div>`;
+  let list;
+  if (tab === "fav") {
+    const { data } = await sb.from("favorites").select(`posts(${SEL})`).eq("user_id", me.id);
+    list = (data || []).map(x => x.posts).filter(Boolean);
+  } else {
+    const { data } = await sb.from("posts").select(SEL).eq("user_id", me.id).order("created_at", { ascending: false });
+    list = data || [];
+  }
+  $app.innerHTML = `<div class="card prof"><div class="avatar big">${esc(me.nickname.slice(0, 1))}</div>
+    <div style="flex:1;min-width:200px"><div class="row"><input id="nn" value="${esc(me.nickname)}" maxlength="20" ${can ? "" : "disabled"}><button class="btn sm" id="sn" ${can ? "" : "disabled"}>改昵称</button></div>
+    <p class="muted" style="margin:6px 0 0">${can ? "昵称每月只能修改一次。" : "本月已修改过，下次可修改：" + next.toLocaleDateString("zh-CN")}</p></div></div>
+    <div class="tabs"><a href="#/me?tab=posts" class="${tab === "posts" ? "on" : ""}">我的帖子</a><a href="#/me?tab=fav" class="${tab === "fav" ? "on" : ""}">我的</a></div>
+    <div id="list" class="${list.length ? "masonry" : ""}">${list.map(p => feedCard(p, s, tab === "posts")).join("") || `<p class="muted">${tab === "posts" ? "你还没有发布过帖子" : "暂无收藏"}</p>`}</div>`;
   bindActions($app, s, viewMe);
   $app.querySelector("#sn").onclick = async () => {
     const nickname = $app.querySelector("#nn").value.trim();
@@ -273,6 +319,25 @@ async function viewMe() {
     const { error } = await sb.from("profiles").update({ nickname }).eq("id", me.id);
     if (error) return toast(error.message);
     toast("修改成功"); await loadMe(); viewMe();
+  };
+}
+
+async function viewEdit(id) {
+  if (!me) return needLogin();
+  const { data: p } = await sb.from("posts").select("*").eq("id", id).single();
+  if (!p || p.user_id !== me.id) { $app.innerHTML = `<div class="card">无权编辑这条帖子</div>`; return; }
+  $app.innerHTML = `<div class="card"><h2>编辑帖子</h2><div class="form" style="margin:0;max-width:none">
+    <input id="ti" value="${esc(p.title)}"><textarea id="ct" style="min-height:220px">${esc(p.content)}</textarea>
+    <div class="row"><label class="lb">信息来源</label><select id="src">${SOURCES.map(x => `<option ${x === p.source ? "selected" : ""}>${x}</option>`).join("")}</select>
+    <label class="lb">可见范围</label><select id="vis"><option value="public" ${p.visibility === "public" ? "selected" : ""}>公开</option><option value="private" ${p.visibility === "private" ? "selected" : ""}>仅自己可见</option></select></div>
+    <p class="muted">公司、标签和图片暂不支持修改，如需调整请删除后重发。</p>
+    <div class="row"><button class="btn" id="sv">保存</button><a class="btn ghost" href="#/me?tab=posts">取消</a></div></div></div>`;
+  $app.querySelector("#sv").onclick = async () => {
+    const title = $app.querySelector("#ti").value.trim(), content = $app.querySelector("#ct").value.trim();
+    if (!title || !content) return toast("标题和内容不能为空");
+    const { error } = await sb.from("posts").update({ title, content, source: $app.querySelector("#src").value, visibility: $app.querySelector("#vis").value }).eq("id", id);
+    if (error) return toast(error.message);
+    toast("已保存"); location.hash = "#/me?tab=posts";
   };
 }
 
@@ -329,6 +394,7 @@ async function route() {
   if (h.startsWith("#/community")) return viewCommunity();
   if (h.startsWith("#/new")) return viewNew();
   if (h.startsWith("#/post/")) return viewPost(+h.split("/")[2]);
+  if (h.startsWith("#/edit/")) return viewEdit(+h.split("/")[2]);
   if (h.startsWith("#/me")) return viewMe();
   if (h.startsWith("#/admin")) return viewAdmin();
   viewJobs();
