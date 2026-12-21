@@ -46,3 +46,32 @@ h2{margin-top:0}
 .tag.src{background:#fff4e5;color:#b25e00}
 .tag a{margin-left:4px;color:inherit}
 .tag.lock{background:#fde8e8;color:#c0392b}
+
+/* ---- 甯栧瓙鍗＄墖 v4 ---- */
+.card.post{padding:20px 22px;transition:box-shadow .2s,transform .2s}
+.card.post:hover{box-shadow:0 6px 20px rgba(79,110,247,.09)}
+.ph{display:flex;align-items:center;gap:12px}
+.avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#4f6ef7,#8b5cf6);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.who{display:flex;flex-direction:column;line-height:1.35;min-width:0}
+.who b{font-size:15px}
+.who .muted{font-size:12px}
+.badges{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pt{margin:14px 0 8px;font-size:19px;line-height:1.4}
+.pt a{color:var(--t)}
+.pt a:hover{color:var(--p)}
+.ptags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.ptags .tag{font-size:12px;padding:2px 10px}
+.ptags .tag:hover{background:#dfe5ff}
+.pbody{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.85;color:#333;margin:0 0 4px}
+.pbody .more{color:var(--p);margin-left:4px;white-space:nowrap}
+.pimgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0 4px}
+.pimgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in;border:1px solid var(--b)}
+.card.post .act{display:flex;align-items:center;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--b)}
+.card.post .act button,.card.post .act .cm{background:none;border:0;border-radius:20px;padding:6px 14px;color:var(--m);cursor:pointer;font-size:14px}
+.card.post .act button:hover,.card.post .act .cm:hover{background:#f1f3f9}
+.card.post .act .like.on{color:#e5484d}
+.card.post .act .fav.on{color:#f5a623}
+.card.post .act .del{margin-left:auto;font-size:13px}
+.card.post .act .del:hover{color:#e5484d;background:#fdecec}
+@media(max-width:600px){.card.post{padding:16px}.badges{margin-left:0;width:100%;justify-content:flex-start}.pt{font-size:17px}}
+

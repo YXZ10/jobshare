@@ -96,16 +96,25 @@ const tagLink = t => `<a class="tag" href="#/community?tag=${encodeURIComponent(
 function postCard(p, s, detail = false) {
   const lk = s.likes.has(p.id), fv = s.favs.has(p.id);
   const tags = p.tags?.length ? p.tags : [p.company];
-  return `<div class="card" data-id="${p.id}">
-    <div class="row"><span class="tag src">来源：${esc(p.source)}</span>${p.visibility === "private" ? `<span class="tag lock">🔒 仅自己可见</span>` : ""}<span class="muted">${esc(p.profiles?.nickname)} · ${fmt(p.created_at)}</span></div>
-    <h3 style="margin:8px 0"><a href="#/post/${p.id}">${esc(p.title)}</a></h3>
-    <div class="row" style="gap:6px">${tags.map(tagLink).join("")}</div>
-    <div class="content">${esc(detail ? p.content : p.content.slice(0, 160) + (p.content.length > 160 ? "…" : ""))}</div>
-    <div class="imgs">${(p.images || []).map(u => `<img src="${esc(u)}" loading="lazy" onclick="window.open(this.src)">`).join("")}</div>
-    <div class="act"><button class="like ${lk ? "on" : ""}">${lk ? "❤️" : "🤍"} ${p.likes[0].count}</button>
-      <button class="fav ${fv ? "on" : ""}">${fv ? "⭐" : "☆"} 收藏</button>
-      <a href="#/post/${p.id}">💬 ${p.comments[0].count}</a>
-      ${me && (me.id === p.user_id || me.is_admin) ? `<button class="del">删除</button>` : ""}</div></div>`;
+  const name = p.profiles?.nickname || "匿名";
+  const long = p.content.length > 200;
+  const body = detail || !long ? p.content : p.content.slice(0, 200) + "…";
+  return `<article class="card post" data-id="${p.id}">
+    <header class="ph">
+      <div class="avatar">${esc(name.slice(0, 1))}</div>
+      <div class="who"><b>${esc(name)}</b><span class="muted">${fmt(p.created_at)}</span></div>
+      <div class="badges">${p.visibility === "private" ? `<span class="tag lock">🔒 仅自己可见</span>` : ""}<span class="tag src">来源 · ${esc(p.source)}</span></div>
+    </header>
+    <h3 class="pt"><a href="#/post/${p.id}">${esc(p.title)}</a></h3>
+    <div class="ptags">${tags.map(tagLink).join("")}</div>
+    <div class="pbody">${esc(body)}${!detail && long ? ` <a href="#/post/${p.id}" class="more">展开全文</a>` : ""}</div>
+    ${(p.images || []).length ? `<div class="pimgs">${p.images.map(u => `<img src="${esc(u)}" loading="lazy" onclick="window.open(this.src)">`).join("")}</div>` : ""}
+    <footer class="act">
+      <button class="like ${lk ? "on" : ""}">${lk ? "♥" : "♡"} ${p.likes[0].count}</button>
+      <button class="fav ${fv ? "on" : ""}">${fv ? "★" : "☆"} ${fv ? "已收藏" : "收藏"}</button>
+      <a class="cm" href="#/post/${p.id}">💬 ${p.comments[0].count}</a>
+      ${me && (me.id === p.user_id || me.is_admin) ? `<button class="del">删除</button>` : ""}
+    </footer></article>`;
 }
 
 function bindActions(root, s, refresh) {
